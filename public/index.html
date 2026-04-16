@@ -198,8 +198,8 @@
     </div>
   </div>
 
-  <!-- RDKit JS WASM library (UMD, sets window.initRDKitModule) -->
-  <script src="https://unpkg.com/@rdkit/rdkit@2024.3.3.0/Distro/RDKit_minimal.js"></script>
+  <!-- RDKit JS WASM library (self-hosted, sets window.initRDKitModule) -->
+  <script src="/dist/RDKit_minimal.js"></script>
 
   <script>
     const EXAMPLES = {
@@ -216,7 +216,7 @@
     let rdkit = null;
 
     // RDKit JS: initRDKitModule is set globally by the UMD bundle
-    window.initRDKitModule().then(mod => {
+    window.initRDKitModule({ locateFile: () => '/dist/RDKit_minimal.wasm' }).then(mod => {
       rdkit = mod;
       rdkitReady = true;
       const st = document.getElementById('status');

@@ -5,169 +5,322 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>SMILES Visualizer</title>
   <style>
-    * { box-sizing: border-box; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      margin: 0;
-      padding: 20px;
       background: #1a1a2e;
       color: #e0e0e0;
       min-height: 100vh;
+      padding: 30px 20px;
     }
-    .container { max-width: 900px; margin: 0 auto; }
+    .container { max-width: 960px; margin: 0 auto; }
     h1 {
       text-align: center;
       color: #00d9ff;
+      font-size: 2rem;
+      margin-bottom: 8px;
+    }
+    .subtitle {
+      text-align: center;
+      color: #888;
+      font-size: 0.9rem;
       margin-bottom: 30px;
     }
-    .input-group {
-      display: flex;
-      gap: 10px;
+    .card {
+      background: #16213e;
+      border: 1px solid #2a2a4a;
+      border-radius: 12px;
+      padding: 20px;
       margin-bottom: 20px;
-      flex-wrap: wrap;
+    }
+    label {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 0.85rem;
+      color: #aaa;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
     }
     textarea {
-      flex: 1;
-      min-width: 250px;
-      padding: 15px;
-      border: 2px solid #333;
+      width: 100%;
+      padding: 12px 16px;
+      border: 1px solid #2a2a4a;
       border-radius: 8px;
-      background: #16213e;
+      background: #0f1226;
       color: #e0e0e0;
-      font-family: monospace;
-      font-size: 14px;
+      font-family: 'Courier New', monospace;
+      font-size: 15px;
       resize: vertical;
-      min-height: 80px;
+      min-height: 70px;
+      transition: border-color 0.2s;
     }
     textarea:focus { outline: none; border-color: #00d9ff; }
+    .controls {
+      display: flex;
+      gap: 10px;
+      margin-top: 12px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
     button {
-      padding: 15px 30px;
+      padding: 10px 28px;
       border: none;
       border-radius: 8px;
       background: #00d9ff;
       color: #1a1a2e;
-      font-weight: bold;
+      font-weight: 700;
+      font-size: 15px;
       cursor: pointer;
-      font-size: 16px;
-      transition: background 0.2s;
+      transition: all 0.2s;
     }
-    button:hover { background: #00b8d9; }
-    button:disabled { background: #555; cursor: not-allowed; }
+    button:hover { background: #00b8d9; transform: translateY(-1px); }
+    button:disabled { background: #333; color: #666; cursor: not-allowed; transform: none; }
+    .example-btn {
+      padding: 8px 14px;
+      background: transparent;
+      border: 1px solid #444;
+      border-radius: 6px;
+      color: #aaa;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .example-btn:hover { border-color: #00d9ff; color: #00d9ff; background: transparent; transform: none; }
+    #status {
+      font-size: 13px;
+      color: #888;
+      margin-left: auto;
+    }
+    #status.ready { color: #4caf50; }
+    #status.loading { color: #ff9800; }
+    #status.error { color: #f44336; }
     #output {
-      background: #16213e;
-      border: 2px solid #333;
+      background: #0f1226;
+      border: 1px solid #2a2a4a;
       border-radius: 8px;
       min-height: 400px;
       display: flex;
       align-items: center;
       justify-content: center;
+      flex-direction: column;
+      gap: 10px;
+      overflow: auto;
+      padding: 20px;
+    }
+    #output svg {
+      max-width: 100%;
+      height: auto;
+      background: white;
+      border-radius: 6px;
+    }
+    #output.has-result {
+      align-items: flex-start;
+      justify-content: flex-start;
+    }
+    .placeholder {
+      color: #555;
+      font-size: 14px;
+      text-align: center;
+    }
+    .placeholder .icon { font-size: 48px; margin-bottom: 10px; }
+    .error-msg {
+      color: #f44336;
+      background: #2a1010;
+      border: 1px solid #5a2020;
+      border-radius: 8px;
+      padding: 12px 16px;
+      font-size: 14px;
+      width: 100%;
+    }
+    .mol-label {
+      font-size: 12px;
+      color: #888;
+      margin-top: 4px;
+    }
+    .mol-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      width: 100%;
+    }
+    .mol-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      flex: 1;
+      min-width: 200px;
+    }
+    .mol-item svg {
+      width: 100%;
+      max-width: 300px;
+    }
+    .arrow {
+      font-size: 32px;
+      color: #00d9ff;
+      display: flex;
+      align-items: center;
       margin-top: 20px;
     }
-    #output svg { max-width: 100%; height: auto; }
-    .error {
-      color: #ff6b6b;
-      padding: 20px;
-      text-align: center;
-    }
-    .info {
-      color: #aaa;
-      text-align: center;
-      margin-top: 10px;
-      font-size: 14px;
+    .reaction-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      justify-content: center;
     }
   </style>
 </head>
 <body>
   <div class="container">
     <h1>🧪 SMILES Visualizer</h1>
-    <div class="input-group">
-      <textarea id="smilesInput" placeholder="Paste SMILES string here, e.g., CC(=O)Oc1ccccc1C(=O)O&#10;Or reaction SMILES: CCO>>CCO"></textarea>
-      <button id="visualizeBtn" onclick="visualize()">Visualize</button>
+    <p class="subtitle">Visualize molecular structures and reactions from SMILES strings</p>
+
+    <div class="card">
+      <label>SMILES Input</label>
+      <textarea id="smilesInput" placeholder="Paste SMILES or reaction SMILES here...&#10;Example: CC(=O)Oc1ccccc1C(=O)O&#10;Reaction: CCO>>CC=O"></textarea>
+      <div class="controls">
+        <button id="visualizeBtn" onclick="visualize()">Visualize</button>
+        <button class="example-btn" onclick="setExample('aspirin')">Aspirin</button>
+        <button class="example-btn" onclick="setExample('caffeine')">Caffeine</button>
+        <button class="example-btn" onclick="setExample('rxn')">Reaction</button>
+        <span id="status" class="loading">⏳ Loading RDKit...</span>
+      </div>
     </div>
-    <div id="output">
-      <span class="info">Enter a SMILES string and click Visualize</span>
+
+    <div class="card" style="padding: 0; overflow: hidden;">
+      <div id="output">
+        <div class="placeholder">
+          <div class="icon">⚗️</div>
+          <div>Enter a SMILES string and click Visualize</div>
+        </div>
+      </div>
     </div>
-    <div id="errorMsg" class="error" style="display:none;"></div>
   </div>
 
-  <script>
-    let RDKitModule = null;
+  <!-- RDKit JS WASM library (UMD, sets window.initRDKitModule) -->
+  <script src="https://unpkg.com/@rdkit/rdkit@2024.3.3.0/Distro/RDKit_minimal.js"></script>
 
-    async function loadRDKit() {
-      if (RDKitModule) return RDKitModule;
-      try {
-        const res = await initRDKitModule();
-        RDKitModule = { molecule: res };
-        document.getElementById('output').innerHTML = '<span class="info">RDKit loaded! Enter a SMILES string.</span>';
-        return RDKitModule;
-      } catch (e) {
-        throw new Error('Failed to load RDKit: ' + e.message);
-      }
+  <script>
+    const EXAMPLES = {
+      aspirin:  'CC(=O)Oc1ccccc1C(=O)O',
+      caffeine: 'Cn1cnc2c1c(=O)n(c(=O)n2C)C',
+      rxn:      'CCO.OCC>>OCCOCCO.[H+]',
+    };
+
+    function setExample(key) {
+      document.getElementById('smilesInput').value = EXAMPLES[key];
     }
 
-    async function visualize() {
-      const input = document.getElementById('smilesInput').value.trim();
+    let rdkitReady = false;
+    let rdkit = null;
+
+    // RDKit JS: initRDKitModule is set globally by the UMD bundle
+    window.initRDKitModule().then(mod => {
+      rdkit = mod;
+      rdkitReady = true;
+      const st = document.getElementById('status');
+      st.textContent = '✅ RDKit ready';
+      st.className = 'ready';
+    }).catch(err => {
+      const st = document.getElementById('status');
+      st.textContent = '❌ RDKit failed to load';
+      st.className = 'error';
+      console.error(err);
+    });
+
+    function visualize() {
+      const raw = document.getElementById('smilesInput').value.trim();
       const output = document.getElementById('output');
-      const errorMsg = document.getElementById('errorMsg');
       const btn = document.getElementById('visualizeBtn');
 
-      if (!input) {
-        showError('Please enter a SMILES string');
+      if (!raw) {
+        showError('Please enter a SMILES string.');
+        return;
+      }
+      if (!rdkitReady) {
+        showError('RDKit is still loading, please wait a moment.');
         return;
       }
 
       btn.disabled = true;
-      errorMsg.style.display = 'none';
-      output.innerHTML = '<span class="info">Loading RDKit and rendering...</span>';
+      output.className = '';
+      output.innerHTML = '<div class="placeholder"><div class="icon">⏳</div><div>Rendering...</div></div>';
 
       try {
-        const mod = await loadRDKit();
-        const isReaction = input.includes('>>');
-
-        let svg;
+        const isReaction = raw.includes('>>');
         if (isReaction) {
-          svg = renderReaction(mod.molecule, input);
+          renderReaction(raw, output);
         } else {
-          svg = renderMolecule(mod.molecule, input);
+          renderMolecule(raw, output);
         }
-
-        output.innerHTML = svg;
+        output.className = 'has-result';
       } catch (e) {
-        showError(e.message);
+        showError(e.message, output);
       } finally {
         btn.disabled = false;
       }
     }
 
-    function renderMolecule(mod, smiles) {
-      const mol = mod.loadMol(smiles);
-      if (!mol) throw new Error('Invalid SMILES: ' + smiles);
-      const svg = mol.get_svg();
+    function renderMolecule(smiles, output) {
+      const mol = rdkit.get_mol(smiles);
+      if (!mol || !mol.is_valid()) {
+        if (mol) mol.delete();
+        throw new Error(`Invalid SMILES: "${smiles}"`);
+      }
+      const svg = mol.get_svg(600, 400);
       mol.delete();
-      return svg;
+
+      output.innerHTML = `
+        <div class="mol-item">
+          ${svg}
+          <div class="mol-label">${escapeHtml(smiles)}</div>
+        </div>`;
     }
 
-    function renderReaction(mod, smiles) {
-      const rxn = mod.loadReaction(smiles);
-      if (!rxn) throw new Error('Invalid reaction SMILES: ' + smiles);
-      const svg = rxn.get_svg();
-      rxn.delete();
-      return svg;
+    function renderReaction(smiles, output) {
+      // Split reactants >> agents >> products
+      const [reactantsPart, rest] = smiles.split('>>');
+      const [agentsPart, productsPart] = rest.includes('>') ? rest.split('>') : ['', rest];
+      const reactants = reactantsPart.split('.').filter(Boolean);
+      const agents = agentsPart ? agentsPart.split('.').filter(Boolean) : [];
+      const products = productsPart.split('.').filter(Boolean);
+
+      function renderGroup(smilesList, label) {
+        return smilesList.map(smi => {
+          const mol = rdkit.get_mol(smi);
+          if (!mol || !mol.is_valid()) {
+            if (mol) mol.delete();
+            return `<div class="mol-item"><div class="error-msg">Invalid: ${escapeHtml(smi)}</div></div>`;
+          }
+          const svg = mol.get_svg(280, 200);
+          mol.delete();
+          return `<div class="mol-item">${svg}<div class="mol-label">${escapeHtml(smi)}</div></div>`;
+        }).join('');
+      }
+
+      let html = '<div class="reaction-row">';
+      html += `<div class="mol-row">${renderGroup(reactants, 'Reactants')}</div>`;
+      if (agents.length) {
+        html += `<div class="arrow">+</div><div class="mol-row">${renderGroup(agents, 'Agents')}</div>`;
+      }
+      html += '<div class="arrow">→</div>';
+      html += `<div class="mol-row">${renderGroup(products, 'Products')}</div>`;
+      html += '</div>';
+
+      output.innerHTML = html;
     }
 
-    function showError(msg) {
-      const output = document.getElementById('output');
-      const errorMsg = document.getElementById('errorMsg');
-      output.innerHTML = '';
-      errorMsg.textContent = msg;
-      errorMsg.style.display = 'block';
+    function showError(msg, output) {
+      const el = output || document.getElementById('output');
+      el.className = '';
+      el.innerHTML = `<div class="error-msg">⚠️ ${escapeHtml(msg)}</div>`;
     }
 
-    loadRDKit().catch(() => {
-      document.getElementById('output').innerHTML =
-        '<span class="info">RDKit is loading in the background...</span>';
-    });
+    function escapeHtml(s) {
+      return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
   </script>
-  <script src="https://unpkg.com/@rdkit/rdkit@2024.3.3.0/Distro/RDKit_minimal.js"></script>
+
 </body>
 </html>

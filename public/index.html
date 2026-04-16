@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SMILES Visualizer</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      margin: 0;
+      padding: 20px;
+      background: #1a1a2e;
+      color: #e0e0e0;
+      min-height: 100vh;
+    }
+    .container { max-width: 900px; margin: 0 auto; }
+    h1 {
+      text-align: center;
+      color: #00d9ff;
+      margin-bottom: 30px;
+    }
+    .input-group {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+    textarea {
+      flex: 1;
+      min-width: 250px;
+      padding: 15px;
+      border: 2px solid #333;
+      border-radius: 8px;
+      background: #16213e;
+      color: #e0e0e0;
+      font-family: monospace;
+      font-size: 14px;
+      resize: vertical;
+      min-height: 80px;
+    }
+    textarea:focus { outline: none; border-color: #00d9ff; }
+    button {
+      padding: 15px 30px;
+      border: none;
+      border-radius: 8px;
+      background: #00d9ff;
+      color: #1a1a2e;
+      font-weight: bold;
+      cursor: pointer;
+      font-size: 16px;
+      transition: background 0.2s;
+    }
+    button:hover { background: #00b8d9; }
+    button:disabled { background: #555; cursor: not-allowed; }
+    #output {
+      background: #16213e;
+      border: 2px solid #333;
+      border-radius: 8px;
+      min-height: 400px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 20px;
+    }
+    #output svg { max-width: 100%; height: auto; }
+    .error {
+      color: #ff6b6b;
+      padding: 20px;
+      text-align: center;
+    }
+    .info {
+      color: #aaa;
+      text-align: center;
+      margin-top: 10px;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🧪 SMILES Visualizer</h1>
+    <div class="input-group">
+      <textarea id="smilesInput" placeholder="Paste SMILES string here, e.g., CC(=O)Oc1ccccc1C(=O)O&#10;Or reaction SMILES: CCO>>CCO"></textarea>
+      <button id="visualizeBtn" onclick="visualize()">Visualize</button>
+    </div>
+    <div id="output">
+      <span class="info">Enter a SMILES string and click Visualize</span>
+    </div>
+    <div id="errorMsg" class="error" style="display:none;"></div>
+  </div>
+
+  <script>
+    let RDKitModule = null;
+
+    async function loadRDKit() {
+      if (RDKitModule) return RDKitModule;
+      try {
+        const res = await initRDKitModule();
+        RDKitModule = { molecule: res };
+        document.getElementById('output').innerHTML = '<span class="info">RDKit loaded! Enter a SMILES string.</span>';
+        return RDKitModule;
+      } catch (e) {
+        throw new Error('Failed to load RDKit: ' + e.message);
+      }
+    }
+
+    async function visualize() {
+      const input = document.getElementById('smilesInput').value.trim();
+      const output = document.getElementById('output');
+      const errorMsg = document.getElementById('errorMsg');
+      const btn = document.getElementById('visualizeBtn');
+
+      if (!input) {
+        showError('Please enter a SMILES string');
+        return;
+      }
+
+      btn.disabled = true;
+      errorMsg.style.display = 'none';
+      output.innerHTML = '<span class="info">Loading RDKit and rendering...</span>';
+
+      try {
+        const mod = await loadRDKit();
+        const isReaction = input.includes('>>');
+
+        let svg;
+        if (isReaction) {
+          svg = renderReaction(mod.molecule, input);
+        } else {
+          svg = renderMolecule(mod.molecule, input);
+        }
+
+        output.innerHTML = svg;
+      } catch (e) {
+        showError(e.message);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function renderMolecule(mod, smiles) {
+      const mol = mod.loadMol(smiles);
+      if (!mol) throw new Error('Invalid SMILES: ' + smiles);
+      const svg = mol.get_svg();
+      mol.delete();
+      return svg;
+    }
+
+    function renderReaction(mod, smiles) {
+      const rxn = mod.loadReaction(smiles);
+      if (!rxn) throw new Error('Invalid reaction SMILES: ' + smiles);
+      const svg = rxn.get_svg();
+      rxn.delete();
+      return svg;
+    }
+
+    function showError(msg) {
+      const output = document.getElementById('output');
+      const errorMsg = document.getElementById('errorMsg');
+      output.innerHTML = '';
+      errorMsg.textContent = msg;
+      errorMsg.style.display = 'block';
+    }
+
+    loadRDKit().catch(() => {
+      document.getElementById('output').innerHTML =
+        '<span class="info">RDKit is loading in the background...</span>';
+    });
+  </script>
+  <script src="https://unpkg.com/@rdkit/rdkit@2024.3.3.0/Distro/RDKit_minimal.js"></script>
+</body>
+</html>

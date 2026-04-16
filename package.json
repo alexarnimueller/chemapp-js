@@ -1,0 +1,6 @@
+{
+  "name": "rdkit-visualizer",
+  "version": "1.0.0",
+  "description": "SMILES molecular structure visualizer",
+  "private": true
+}

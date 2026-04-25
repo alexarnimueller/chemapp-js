@@ -152,7 +152,7 @@
     }
     .mol-item svg {
       width: 100%;
-      max-width: 300px;
+      max-width: 200px;
     }
     .arrow {
       font-size: 32px;
@@ -205,7 +205,7 @@
     const EXAMPLES = {
       aspirin:  'CC(=O)Oc1ccccc1C(=O)O',
       caffeine: 'Cn1cnc2c1c(=O)n(c(=O)n2C)C',
-      rxn:      'CCO.OCC>>OCCOCCO.[H+]',
+      rxn:      'CCO.OC(=O)CC>n1ccccc1.ClCCl>CCOC(=O)CC',
     };
 
     function setExample(key) {
@@ -268,7 +268,7 @@
         if (mol) mol.delete();
         throw new Error(`Invalid SMILES: "${smiles}"`);
       }
-      const svg = mol.get_svg(600, 400);
+      const svg = mol.get_svg(360, 240);
       mol.delete();
 
       output.innerHTML = `
@@ -280,20 +280,34 @@
 
     function renderReaction(smiles, output) {
       // Split reactants >> agents >> products
-      const [reactantsPart, rest] = smiles.split('>>');
-      const [agentsPart, productsPart] = rest.includes('>') ? rest.split('>') : ['', rest];
-      const reactants = reactantsPart.split('.').filter(Boolean);
-      const agents = agentsPart ? agentsPart.split('.').filter(Boolean) : [];
-      const products = productsPart.split('.').filter(Boolean);
+      // Format: reactants>>agents>>products (agents are optional)
+      const parts = smiles.split('>>');
+      const numArrows = parts.length - 1;
+
+      let reactants, agents, products;
+      if (numArrows === 1) {
+        // Simple: reactants>>products
+        reactants = parts[0].split('.').filter(Boolean);
+        agents = [];
+        products = parts[1].split('.').filter(Boolean);
+      } else if (numArrows === 2) {
+        // With agents: reactants>>agents>>products
+        reactants = parts[0].split('.').filter(Boolean);
+        agents = parts[1].split('.').filter(Boolean);
+        products = parts[2].split('.').filter(Boolean);
+      } else {
+        throw new Error(`Invalid reaction format: ${numArrows} '>>' separators found (expected 1 or 2).`);
+      }
 
       function renderGroup(smilesList, label) {
+        if (!smilesList.length) return '';
         return smilesList.map(smi => {
           const mol = rdkit.get_mol(smi);
           if (!mol || !mol.is_valid()) {
             if (mol) mol.delete();
             return `<div class="mol-item"><div class="error-msg">Invalid: ${escapeHtml(smi)}</div></div>`;
           }
-          const svg = mol.get_svg(280, 200);
+          const svg = mol.get_svg(180, 140);
           mol.delete();
           return `<div class="mol-item">${svg}<div class="mol-label">${escapeHtml(smi)}</div></div>`;
         }).join('');
@@ -302,9 +316,10 @@
       let html = '<div class="reaction-row">';
       html += `<div class="mol-row">${renderGroup(reactants, 'Reactants')}</div>`;
       if (agents.length) {
-        html += `<div class="arrow">+</div><div class="mol-row">${renderGroup(agents, 'Agents')}</div>`;
+        html += `<div style="display:flex;flex-direction:column;align-items:center;gap:4px;"><div class="arrow">→</div><div class="mol-label" style="color:#888;font-size:11px;">${escapeHtml(agents.join(' + '))}</div><div class="mol-row">${renderGroup(agents, 'Agents')}</div></div>`;
+      } else {
+        html += '<div class="arrow">→</div>';
       }
-      html += '<div class="arrow">→</div>';
       html += `<div class="mol-row">${renderGroup(products, 'Products')}</div>`;
       html += '</div>';
 

@@ -248,7 +248,19 @@
       output.innerHTML = '<div class="placeholder"><div class="icon">⏳</div><div>Rendering...</div></div>';
 
       try {
-        const isReaction = raw.includes('>>');
+        // Check if it's a reaction:
+        // - Standard: contains ">>" (reactants>>products)
+        // - Three-part: contains ">" with valid SMILES on both sides of each >
+        const hasDoubleArrow = raw.includes('>>');
+        // Check for single > separator: format is Reactants>Agents>Products
+        // where each section has at least one dot-separated component
+        const singleArrowCount = (raw.match(/>/g) || []).length;
+        const isReaction = hasDoubleArrow || (singleArrowCount === 2 && raw.split('>').length === 3);
+        
+        console.log('Input:', raw);
+        console.log('hasDoubleArrow:', hasDoubleArrow, 'singleArrowCount:', singleArrowCount);
+        console.log('isReaction:', isReaction);
+        
         if (isReaction) {
           renderReaction(raw, output);
         } else {
@@ -256,6 +268,7 @@
         }
         output.className = 'has-result';
       } catch (e) {
+        console.error('Render error:', e);
         showError(e.message, output);
       } finally {
         btn.disabled = false;
@@ -279,31 +292,48 @@
     }
 
     function renderReaction(smiles, output) {
-      // Split reactants >> agents >> products
-      // Format: reactants>>agents>>products (agents are optional)
+      // Split reaction by '>>' (standard RDKit reaction notation)
+      // Handle single '>' separators: Reactants>Agents>Products (three-part format)
       const parts = smiles.split('>>');
       const numArrows = parts.length - 1;
 
       let reactants, agents, products;
       if (numArrows === 1) {
-        // Simple: reactants>>products
+        // Standard: reactants>>products
         reactants = parts[0].split('.').filter(Boolean);
         agents = [];
         products = parts[1].split('.').filter(Boolean);
-      } else if (numArrows === 2) {
-        // With agents: reactants>>agents>>products
-        reactants = parts[0].split('.').filter(Boolean);
-        agents = parts[1].split('.').filter(Boolean);
-        products = parts[2].split('.').filter(Boolean);
+      } else if (numArrows === 0) {
+        // Three-part format with single '>': reactants>agents>products
+        const sections = smiles.split('>');
+        if (sections.length === 3) {
+          reactants = sections[0].split('.').filter(Boolean);
+          agents = sections[1].split('.').filter(Boolean);
+          products = sections[2].split('.').filter(Boolean);
+        } else {
+          throw new Error(`Invalid reaction format: expected 2 '>' separators, got ${sections.length - 1}`);
+        }
       } else {
-        throw new Error(`Invalid reaction format: ${numArrows} '>>' separators found (expected 1 or 2).`);
+        throw new Error(`Invalid reaction format: ${numArrows} '>>' separators found (expected 0 or 1).`);
       }
 
       function renderGroup(smilesList, label) {
         if (!smilesList.length) return '';
         return smilesList.map(smi => {
-          const mol = rdkit.get_mol(smi);
-          if (!mol || !mol.is_valid()) {
+          console.log('Rendering:', smi);
+          let mol = null;
+          try {
+            mol = rdkit.get_mol(smi);
+          } catch(e) {
+            console.error('get_mol error:', e.message);
+            return `<div class="mol-item"><div class="error-msg">Error: ${escapeHtml(e.message)}</div></div>`;
+          }
+          if (!mol) {
+            console.error('mol is null for:', smi);
+            return `<div class="mol-item"><div class="error-msg">Null mol for: ${escapeHtml(smi)}</div></div>`;
+          }
+          if (!mol.is_valid()) {
+            console.error('mol is invalid for:', smi);
             if (mol) mol.delete();
             return `<div class="mol-item"><div class="error-msg">Invalid: ${escapeHtml(smi)}</div></div>`;
           }
@@ -316,7 +346,10 @@
       let html = '<div class="reaction-row">';
       html += `<div class="mol-row">${renderGroup(reactants, 'Reactants')}</div>`;
       if (agents.length) {
-        html += `<div style="display:flex;flex-direction:column;align-items:center;gap:4px;"><div class="arrow">→</div><div class="mol-label" style="color:#888;font-size:11px;">${escapeHtml(agents.join(' + '))}</div><div class="mol-row">${renderGroup(agents, 'Agents')}</div></div>`;
+        // Agents above the arrow
+        html += `<div class="mol-row" style="justify-content:center;"><div class="mol-label" style="color:#888;font-size:11px;margin-bottom:4px;">${escapeHtml(agents.join(' + '))}</div></div>`;
+        html += `<div class="mol-row" style="justify-content:center;">${renderGroup(agents, 'Agents')}</div>`;
+        html += '<div class="arrow">→</div>';
       } else {
         html += '<div class="arrow">→</div>';
       }
